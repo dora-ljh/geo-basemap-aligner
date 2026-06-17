@@ -1,0 +1,52 @@
+{
+  "name": "geo-basemap-aligner",
+  "version": "0.0.1",
+  "description": "通用底图对齐 geo 调试器：底图打底 + echarts geo 半透明叠加（d3-geo 投影），拖拽/输入调 投影/center/zoom/rotate/stretch 对齐底图并复制参数。",
+  "type": "module",
+  "license": "MIT",
+  "author": "dora-ljh <lijihui.wyy@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dora-ljh/geo-basemap-aligner.git"
+  },
+  "homepage": "https://tools.lijihui.top/tool/geo-basemap-aligner",
+  "bugs": {
+    "url": "https://github.com/dora-ljh/geo-basemap-aligner/issues"
+  },
+  "keywords": [
+    "geo",
+    "echarts",
+    "d3-geo",
+    "projection",
+    "basemap",
+    "align",
+    "debugger"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -b --noEmit"
+  },
+  "dependencies": {
+    "d3-geo": "^3.1.1",
+    "echarts": "^5.6.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.6",
+    "@types/d3-geo": "^3.1.0",
+    "@types/geojson": "^7946.0.14",
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tailwindcss": "^4.1.6",
+    "typescript": "^5.6.3",
+    "vite": "^6.0.5"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["esbuild"]
+  }
+}
