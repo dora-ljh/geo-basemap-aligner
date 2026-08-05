@@ -43,13 +43,16 @@ export function createGeoLayer(host: HTMLElement, options: LayerOptions): GeoLay
   let overlayColor = options.overlayColor;
   const chart = echarts.init(host);
   let proj: GeoProjectionLike | null = null;
+  let usesProjection = true;
   let last: { p: AlignParams; fillOpacity: number } | null = null;
 
   const handleRoam = () => {
     const opt = chart.getOption() as { geo?: Array<{ center: number[]; zoom: number }> };
     const g = opt.geo?.[0];
-    if (!g || !proj) return;
-    const [lo, la] = proj.unproject([g.center[0], g.center[1]]);
+    if (!g) return;
+    const [lo, la] = usesProjection && proj
+      ? proj.unproject([g.center[0], g.center[1]])
+      : [g.center[0], g.center[1]];
     onRoam([lo, la], Number(g.zoom));
   };
   chart.on('georoam', handleRoam);
@@ -59,14 +62,19 @@ export function createGeoLayer(host: HTMLElement, options: LayerOptions): GeoLay
 
   const apply = (p: AlignParams, fillOpacity: number) => {
     last = { p, fillOpacity };
-    const { geoProjection } = makeProjection(p.projection, p.rotate, p.stretch);
+    usesProjection = p.projection !== 'none';
+    const geoProjection = usesProjection
+      ? makeProjection(p.projection, p.rotate).geoProjection
+      : null;
     proj = geoProjection;
+    host.style.transformOrigin = '50% 50%';
+    host.style.transform = `scale(${p.stretchX}, ${p.stretchY})`;
     chart.setOption({
       geo: {
         map: mapName,
         roam: true,
-        projection: geoProjection,
-        center: geoProjection.project(p.center) as number[],
+        ...(geoProjection ? { projection: geoProjection } : {}),
+        center: geoProjection ? geoProjection.project(p.center) as number[] : p.center,
         zoom: p.zoom,
         itemStyle: {
           areaColor: hexToRgba(overlayColor, fillOpacity),

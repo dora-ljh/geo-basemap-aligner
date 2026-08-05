@@ -22,7 +22,7 @@ import type { AlignParams, GeoAlignerProps, Lang } from './types';
 export type GeoBasemapAlignerOptions = GeoAlignerProps;
 
 const DEFAULTS: AlignParams = {
-  projection: 'equirectangular', center: [-0.5, -0.34], zoom: 1.24, rotate: 0, stretch: 1,
+  projection: 'equirectangular', center: [-0.5, -0.34], zoom: 1.24, rotate: 0, stretchX: 1, stretchY: 1,
 };
 
 const STRINGS: Record<Lang, Record<string, string>> = {
@@ -43,10 +43,12 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     lat: 'Lat',
     zoom: 'Zoom',
     rotate: 'Rotate',
-    stretch: 'Stretch',
+    stretchX: 'Stretch X',
+    stretchY: 'Stretch Y',
     fill: 'Fill α',
     copy: 'Copy params',
     copied: 'Copied',
+    reset: 'Reset config',
   },
   zh: {
     title: '底图对齐调试器',
@@ -65,19 +67,32 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     lat: '纬度',
     zoom: '缩放',
     rotate: '旋转',
-    stretch: '拉伸',
+    stretchX: '左右拉伸',
+    stretchY: '上下拉伸',
     fill: '填充α',
     copy: '复制参数',
     copied: '已复制',
+    reset: '重置配置',
   },
 };
 
 interface FieldCfg {
-  key: 'lng' | 'lat' | 'zoom' | 'rotate' | 'stretch' | 'opacity';
+  key: 'lng' | 'lat' | 'zoom' | 'rotate' | 'stretchX' | 'stretchY' | 'opacity';
   labelKey: string;
   min: number; max: number; step: number; dec: number;
   /** −/＋ 按钮每次步进量（比滑块 step 大些，便于点按微调） */
   btnStep: number;
+}
+
+interface AlignerState {
+  proj: ProjKind;
+  lng: number;
+  lat: number;
+  zoom: number;
+  rotate: number;
+  stretchX: number;
+  stretchY: number;
+  opacity: number;
 }
 const FIELDS: FieldCfg[] = [
   {
@@ -93,7 +108,10 @@ const FIELDS: FieldCfg[] = [
     key: 'rotate', labelKey: 'rotate', min: -180, max: 180, step: 0.5, dec: 1, btnStep: 1,
   },
   {
-    key: 'stretch', labelKey: 'stretch', min: 0.2, max: 3, step: 0.01, dec: 2, btnStep: 0.05,
+    key: 'stretchX', labelKey: 'stretchX', min: 0.2, max: 3, step: 0.01, dec: 2, btnStep: 0.05,
+  },
+  {
+    key: 'stretchY', labelKey: 'stretchY', min: 0.2, max: 3, step: 0.01, dec: 2, btnStep: 0.05,
   },
   {
     key: 'opacity', labelKey: 'fill', min: 0, max: 1, step: 0.05, dec: 2, btnStep: 0.05,
@@ -143,9 +161,9 @@ export class GeoBasemapAligner {
 
   private lang: Lang;
 
-  private state: {
-    proj: ProjKind; lng: number; lat: number; zoom: number; rotate: number; stretch: number; opacity: number;
-  };
+  private state: AlignerState;
+
+  private initialState: AlignerState;
 
   private lastParams: AlignParams;
 
@@ -179,7 +197,9 @@ export class GeoBasemapAligner {
   // i18n 文本节点：{ node, key } —— 切换语言时按 key 重写 textContent
   private texts: Array<{ node: HTMLElement; key: string; attr?: 'placeholder' }> = [];
 
-  private fields = {} as Record<FieldCfg['key'], { range: HTMLInputElement; number: HTMLInputElement }>;
+  private fields = {} as Record<FieldCfg['key'], {
+    range: HTMLInputElement; number: HTMLInputElement; minus: HTMLButtonElement; plus: HTMLButtonElement;
+  }>;
 
   private projSelect!: HTMLSelectElement;
 
@@ -188,6 +208,8 @@ export class GeoBasemapAligner {
   private langBtn!: HTMLButtonElement;
 
   private copyBtn!: HTMLButtonElement;
+
+  private resetBtn!: HTMLButtonElement;
 
   private paramsEl!: HTMLElement;
 
@@ -215,9 +237,11 @@ export class GeoBasemapAligner {
       lat: init0.center[1],
       zoom: init0.zoom,
       rotate: init0.rotate,
-      stretch: init0.stretch,
+      stretchX: init0.stretchX,
+      stretchY: init0.stretchY,
       opacity: options.overlayOpacity ?? 0.3,
     };
+    this.initialState = { ...this.state };
     this.lastParams = this.params();
 
     this.globalFit = options.globalFit ?? false;
@@ -326,7 +350,8 @@ export class GeoBasemapAligner {
   private params(): AlignParams {
     const s = this.state;
     return {
-      projection: s.proj, center: [s.lng, s.lat], zoom: s.zoom, rotate: s.rotate, stretch: s.stretch,
+      projection: s.proj, center: [s.lng, s.lat], zoom: s.zoom, rotate: s.rotate,
+      stretchX: s.stretchX, stretchY: s.stretchY,
     };
   }
 
@@ -361,7 +386,7 @@ export class GeoBasemapAligner {
   private updateReadout() {
     const s = this.state;
     this.paramsEl.textContent = `{ projection: '${s.proj}', center: [${s.lng}, ${s.lat}], `
-      + `zoom: ${s.zoom}, rotate: ${s.rotate}, stretch: ${s.stretch} }`;
+      + `zoom: ${s.zoom}, rotate: ${s.rotate}, stretchX: ${s.stretchX}, stretchY: ${s.stretchY} }`;
     this.copyBtn.textContent = STRINGS[this.lang].copy;
     this.copyBtn.style.background = this.overlayColor;
   }
@@ -410,6 +435,11 @@ export class GeoBasemapAligner {
         this.state.lng = Number(c[0].toFixed(2));
         this.state.lat = Number(c[1].toFixed(2));
         this.state.zoom = 1;
+        // 新加载的数据可能与构造时的地图相距很远；把其初始可见视图作为新的重置基准，
+        // 避免重置后地图仍已注册却被移出画面，看起来像 GeoJSON 消失。
+        this.initialState.lng = this.state.lng;
+        this.initialState.lat = this.state.lat;
+        this.initialState.zoom = this.state.zoom;
         this.syncInputs(['lng', 'lat', 'zoom']);
       }
     }
@@ -580,25 +610,33 @@ export class GeoBasemapAligner {
     this.projSelect.value = this.state.proj;
     this.projSelect.addEventListener('change', () => {
       this.state.proj = this.projSelect.value as ProjKind;
+      this.syncProjectionControls();
       this.applyAll(true);
     });
     projRow.appendChild(this.projSelect);
 
     // 数值滑块行
     const sliderRows = FIELDS.map((cfg) => this.buildSlider(cfg));
+    this.syncProjectionControls();
 
-    // 复制 + 读数
+    // 重置 / 复制 + 读数
+    const actionRow = el('div', { display: 'flex', gap: '6px', marginTop: '2px' });
+    this.resetBtn = el('button', this.btnStyle({ flex: '1', padding: '5px 8px' })) as HTMLButtonElement;
+    this.resetBtn.type = 'button';
+    this.pushText(this.resetBtn, 'reset');
+    this.resetBtn.addEventListener('click', () => this.reset());
     this.copyBtn = el('button', this.btnStyle({
-      marginTop: '2px', padding: '5px 8px', background: this.overlayColor, color: '#fff', fontWeight: '600',
+      flex: '1', padding: '5px 8px', background: this.overlayColor, color: '#fff', fontWeight: '600',
     })) as HTMLButtonElement;
     this.copyBtn.type = 'button';
     this.pushText(this.copyBtn, 'copy');
     this.copyBtn.addEventListener('click', () => this.copy());
+    actionRow.append(this.resetBtn, this.copyBtn);
     this.paramsEl = el('div', {
       color: '#8a9099', fontSize: '10px', wordBreak: 'break-all', lineHeight: '1.5',
     });
 
-    body.append(fileRow, urlRow, sizeRow, fitRow, gfRow, geoFileRow, geoUrlRow, projRow, ...sliderRows, this.copyBtn, this.paramsEl);
+    body.append(fileRow, urlRow, sizeRow, fitRow, gfRow, geoFileRow, geoUrlRow, projRow, ...sliderRows, actionRow, this.paramsEl);
 
     // 拖拽提示
     this.dropOverlay = el('div', {
@@ -629,8 +667,6 @@ export class GeoBasemapAligner {
     range.max = String(cfg.max);
     range.step = String(cfg.step);
     const number = el('input', this.fieldStyle({ width: '46px', flexShrink: '0', textAlign: 'right' })) as HTMLInputElement;
-    this.fields[cfg.key] = { range, number };
-
     const setFrom = (v: number) => {
       const cv = Number(clamp(v, cfg.min, cfg.max).toFixed(cfg.dec));
       this.state[cfg.key] = cv;
@@ -646,6 +682,7 @@ export class GeoBasemapAligner {
     // −/＋ 步进按钮（点按微调，比拖拽精确）
     const minus = this.stepBtn('−', () => setFrom(this.state[cfg.key] - cfg.btnStep));
     const plus = this.stepBtn('＋', () => setFrom(this.state[cfg.key] + cfg.btnStep));
+    this.fields[cfg.key] = { range, number, minus, plus };
 
     // 初值
     range.value = String(clamp(this.state[cfg.key], cfg.min, cfg.max));
@@ -662,10 +699,29 @@ export class GeoBasemapAligner {
     return b;
   }
 
+  /** 无投影绕过 d3，只有旋转无意义；显示层的 X/Y 拉伸仍保持可用。 */
+  private syncProjectionControls() {
+    const disabled = this.state.proj === 'none';
+    const rotate = this.fields.rotate;
+    if (!rotate) return;
+    rotate.range.disabled = disabled;
+    rotate.number.disabled = disabled;
+    rotate.minus.disabled = disabled;
+    rotate.plus.disabled = disabled;
+  }
+
   private copy() {
     navigator.clipboard?.writeText(this.paramsEl.textContent ?? '');
     this.copyBtn.textContent = STRINGS[this.lang].copied;
     this.copyBtn.style.background = '#2e7d46';
+  }
+
+  private reset() {
+    this.state = { ...this.initialState };
+    this.projSelect.value = this.state.proj;
+    this.syncInputs(FIELDS.map((cfg) => cfg.key));
+    this.syncProjectionControls();
+    this.applyAll(true);
   }
 
   // ---- i18n ----

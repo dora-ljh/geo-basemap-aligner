@@ -4,7 +4,7 @@
 
 一个浏览器里用的小工具，用来把 **[ECharts](https://echarts.apache.org/) 渲染的 geo 地图对齐到一张底图**。
 底图打底，上面叠一层半透明的 ECharts `geo`（投影由 [d3-geo](https://github.com/d3/d3-geo) 提供），
-然后拖拽 / 调 `投影 · center · zoom · rotate · stretch`，让渲染的地图严丝合缝贴住底图，最后把这套
+然后拖拽 / 调 `投影 · center · zoom · rotate · stretchX · stretchY`，让渲染的地图严丝合缝贴住底图，最后把这套
 参数复制到你的生产配置里。
 
 🔗 在线工具：<https://tools.lijihui.top/tool/geo-basemap-aligner>
@@ -16,7 +16,7 @@
 
 ## 功能
 
-- **14 种 d3-geo 投影** —— 墨卡托、等距圆柱、横轴墨卡托、等积/等角/等距圆锥、Albers、Natural Earth、
+- **无投影 + 14 种 d3-geo 投影** —— 使用 ECharts 默认经纬度映射，或选择墨卡托、等距圆柱、横轴墨卡托、等积/等角/等距圆锥、Albers、Natural Earth、
   Equal Earth、等积/等距方位、球极平面、球心、正射。实时切换，哪种最贴底图用哪种。
 - **底图加载** —— 内置默认底图（Blue Marble），也可运行时用 **文件选择 / 拖拽 / URL** 换成自己的。
 - **GeoJSON 加载** —— 运行时用 文件 / URL 换叠加要素；加载后视图自动居中到新数据，立刻可见。
@@ -29,7 +29,8 @@
   （始终清晰）。关闭时舞台保持原始大小，超出可视区时**出滚动条**可滚。
 - **面板可拖拽** —— 拖标题栏移动面板，避免挡住要对齐的区域。
 - **中英双语** —— 默认中文 / 英文，面板内一键切换，或用 `lang` 参数指定。
-- **复制参数** —— 一键把 `{ projection, center, zoom, rotate, stretch }` 复制到剪贴板。
+- **复制参数** —— 一键把 `{ projection, center, zoom, rotate, stretchX, stretchY }` 复制到剪贴板。
+- **重置配置** —— 恢复初始对齐参数和填充透明度，不替换已加载的底图或 GeoJSON；新加载数据的自动居中视图会作为重置基准。
 - **两种接入方式** —— React 组件 **和** 框架无关的 `new` 实例（见 *嵌入到你的项目*）。
 
 ---
@@ -62,17 +63,18 @@ npm run preview    # 预览生产构建
 | **适配（Fit）** | 底图的 `object-fit`（`fill` 时叠加层与底图完全同框；`contain`/`cover` 保持图片比例） |
 | **全局自适应** | 把整个舞台缩放进屏幕（面板不缩放）；关闭 + 尺寸超大 ⇒ 出滚动条 |
 | **GeoJSON → 文件 / URL** | 换叠加要素；加载后视图自动居中到新数据 |
-| **投影** | 14 种 d3-geo 投影选一 |
+| **投影** | 不使用自定义投影，或从 14 种 d3-geo 投影中选择 |
 | **经度 / 纬度** | 地图中心经纬度 |
 | **缩放** | ECharts geo 缩放级别 |
 | **旋转（rotate）** | 中央经线（0 = 标准；世界图太平洋居中 ≈ 150） |
-| **拉伸（stretch）** | 纵向（纬度）拉伸，用于标准投影纵向对不上的透视/变形底图 |
+| **左右/上下拉伸** | 投影完成后分别横向或纵向拉伸叠加层；无投影时也可使用 |
 | **Fill α** | 叠加层区域填充透明度 |
 | **复制参数** | 把当前对齐参数复制到剪贴板 |
+| **重置配置** | 恢复初始对齐参数和填充透明度；新加载 GeoJSON 时保留其自动居中的视图 |
 | **中 / EN** | 切换面板语言 |
 
 流程：加载底图 → 选最贴的投影 → 拖拽/滚轮粗对 → 用滑块和步进微调 `center / zoom / rotate /
-stretch` → **复制参数** → 粘到你的生产配置。
+stretchX / stretchY` → **复制参数** → 粘到你的生产配置。
 
 ---
 
@@ -130,8 +132,8 @@ aligner.destroy();
 | `mapName?` | `string` | `'aligner-map'` | ECharts `registerMap` 名（多实例需唯一） |
 | `onChange?` | `(p: AlignParams) => void` | — | 拖拽 / 输入 / 切投影时触发 |
 
-`AlignParams = { projection, center: [lon, lat], zoom, rotate, stretch }`，
-默认 `{ projection: 'equirectangular', center: [-0.5, -0.34], zoom: 1.24, rotate: 0, stretch: 1 }`。
+`AlignParams = { projection, center: [lon, lat], zoom, rotate, stretchX, stretchY }`，
+默认 `{ projection: 'equirectangular', center: [-0.5, -0.34], zoom: 1.24, rotate: 0, stretchX: 1, stretchY: 1 }`。
 
 > 嵌入时的 peer 依赖：`echarts` + `d3-geo` 必需；`react` + `react-dom` 仅用 React 组件时需要。
 

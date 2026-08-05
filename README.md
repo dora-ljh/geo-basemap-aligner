@@ -5,7 +5,7 @@
 A browser tool for **aligning an [ECharts](https://echarts.apache.org/) geo map onto a basemap
 image**. Drop a basemap underneath, overlay a semi‑transparent ECharts `geo` layer driven by a
 [d3-geo](https://github.com/d3/d3-geo) projection, then drag / tune
-`projection · center · zoom · rotate · stretch` until the rendered map lines up with the basemap —
+`projection · center · zoom · rotate · stretchX · stretchY` until the rendered map lines up with the basemap —
 and copy the resulting params straight into your production config.
 
 🔗 Live tool: <https://tools.lijihui.top/tool/geo-basemap-aligner>
@@ -18,7 +18,7 @@ and copy the resulting params straight into your production config.
 
 ## Features
 
-- **14 d3-geo projections** — Mercator, Equirectangular, Transverse Mercator, Conic (Equal‑Area /
+- **No projection + 14 d3-geo projections** — use ECharts' default longitude/latitude mapping, or Mercator, Equirectangular, Transverse Mercator, Conic (Equal‑Area /
   Conformal / Equidistant), Albers, Natural Earth, Equal Earth, Azimuthal (Equal‑Area / Equidistant),
   Stereographic, Gnomonic, Orthographic. Switch live and use whichever hugs the basemap best.
 - **Basemap loading** — built‑in default (Blue Marble), or load your own at runtime via **file
@@ -37,8 +37,9 @@ and copy the resulting params straight into your production config.
   **scrolls** when larger than the viewport.
 - **Draggable panel** — drag the panel by its title bar so it never covers the area you're aligning.
 - **Bilingual UI** — Chinese (default) / English, toggle in‑panel or via the `lang` prop.
-- **Copy params** — one click copies `{ projection, center, zoom, rotate, stretch }` to the
+- **Copy params** — one click copies `{ projection, center, zoom, rotate, stretchX, stretchY }` to the
   clipboard.
+- **Reset config** — restore the initial alignment params and fill opacity without replacing the loaded basemap or GeoJSON; newly loaded GeoJSON keeps its auto-centered view as the reset baseline.
 - **Two ways to embed** — a React component **and** a framework‑free `new` class (see *Embed*).
 
 ---
@@ -71,17 +72,18 @@ Open the page; the panel docks top‑right (drag its title bar to move it).
 | **Fit** | `object-fit` of the basemap (`fill` keeps the overlay exactly co‑located; `contain`/`cover` keep image ratio) |
 | **Global fit** | scale the whole stage to fit the screen (panel excluded); off + large size ⇒ scrollbars |
 | **GeoJSON → File / URL** | swap the overlay features; view auto‑centers on the new data |
-| **Projection** | pick one of 14 d3-geo projections |
+| **Projection** | use no custom projection, or pick one of 14 d3-geo projections |
 | **Lon / Lat** | map center longitude / latitude |
 | **Zoom** | ECharts geo zoom level |
 | **Rotate** | central meridian (0 = standard; Pacific‑centered world ≈ 150) |
-| **Stretch** | vertical (latitude) stretch — for perspective/warped basemaps that standard projections can't match vertically |
+| **Stretch X / Y** | independently stretch the overlay horizontally or vertically after projection; also available with no projection |
 | **Fill α** | overlay area fill opacity |
 | **Copy params** | copy the current alignment params to the clipboard |
+| **Reset config** | restore the initial alignment params and fill opacity; for newly loaded GeoJSON, keep its auto-centered view |
 | **中 / EN** | switch panel language |
 
 Workflow: load basemap → pick the projection that fits → drag/scroll for a rough match → fine‑tune
-`center / zoom / rotate / stretch` with sliders & step buttons → **Copy params** → paste into your
+`center / zoom / rotate / stretchX / stretchY` with sliders & step buttons → **Copy params** → paste into your
 production config.
 
 ---
@@ -141,8 +143,8 @@ aligner.destroy();
 | `mapName?` | `string` | `'aligner-map'` | ECharts `registerMap` name (unique per instance) |
 | `onChange?` | `(p: AlignParams) => void` | — | fires on drag / input / projection change |
 
-`AlignParams = { projection, center: [lon, lat], zoom, rotate, stretch }` ·
-default `{ projection: 'equirectangular', center: [-0.5, -0.34], zoom: 1.24, rotate: 0, stretch: 1 }`.
+`AlignParams = { projection, center: [lon, lat], zoom, rotate, stretchX, stretchY }` ·
+default `{ projection: 'equirectangular', center: [-0.5, -0.34], zoom: 1.24, rotate: 0, stretchX: 1, stretchY: 1 }`.
 
 > Peer libs when embedding: `echarts` + `d3-geo` always; `react` + `react-dom` only for the React
 > component.

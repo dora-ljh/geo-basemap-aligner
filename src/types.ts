@@ -6,7 +6,7 @@ export type Lang = 'en' | 'zh';
 
 /** 一组对齐参数（调好后复制出来即这套值）。 */
 export interface AlignParams {
-  /** 投影方式 */
+  /** 投影方式；'none' 表示使用 ECharts 默认经纬度映射，不设置自定义投影。 */
   projection: ProjKind;
   /** 地图中心经纬度 [lon, lat] */
   center: [number, number];
@@ -14,8 +14,10 @@ export interface AlignParams {
   zoom: number;
   /** 中央经线（度），世界图太平洋居中常用 ~150 */
   rotate: number;
-  /** 纵向(纬度)拉伸系数，贴变形底图用，默认 1 */
-  stretch: number;
+  /** 投影完成后的横向拉伸系数，默认 1 */
+  stretchX: number;
+  /** 投影完成后的纵向拉伸系数，默认 1 */
+  stretchY: number;
 }
 
 export interface GeoAlignerProps {

@@ -14,6 +14,7 @@ import {
 import type { GeoProjection } from 'd3-geo';
 
 export type ProjKind =
+  | 'none'
   | 'mercator'
   | 'equirectangular'
   | 'transverseMercator'
@@ -30,7 +31,7 @@ export type ProjKind =
   | 'orthographic';
 
 /** ProjKind → d3-geo 投影工厂。 */
-export const PROJ_FACTORY: Record<ProjKind, () => GeoProjection> = {
+export const PROJ_FACTORY: Record<Exclude<ProjKind, 'none'>, () => GeoProjection> = {
   mercator: geoMercator,
   equirectangular: geoEquirectangular,
   transverseMercator: geoTransverseMercator,
@@ -48,10 +49,11 @@ export const PROJ_FACTORY: Record<ProjKind, () => GeoProjection> = {
 };
 
 /** 所有投影名（顺序即调试面板按钮顺序）。 */
-export const PROJ_KINDS = Object.keys(PROJ_FACTORY) as ProjKind[];
+export const PROJ_KINDS: ProjKind[] = ['none', ...Object.keys(PROJ_FACTORY) as Array<Exclude<ProjKind, 'none'>>];
 
 /** 投影中文短标签（调试面板按钮文案）。 */
 export const PROJ_LABELS: Record<ProjKind, string> = {
+  none: '无投影',
   mercator: '墨卡托',
   equirectangular: '等距圆柱',
   transverseMercator: '横轴墨卡托',
@@ -70,6 +72,7 @@ export const PROJ_LABELS: Record<ProjKind, string> = {
 
 /** 投影英文标签。 */
 export const PROJ_LABELS_EN: Record<ProjKind, string> = {
+  none: 'None',
   mercator: 'Mercator',
   equirectangular: 'Equirectangular',
   transverseMercator: 'Transverse Mercator',
@@ -97,19 +100,17 @@ export interface GeoProjectionLike {
  * - kind：投影方式（默认等角墨卡托）。贴卫星/变形底图时在面板里逐个切换试，哪种最贴用哪种。
  * - rotate：中央经线（度）。0=标准；世界图太平洋居中约取 150——d3 在球面旋转层处理，
  *   不平移 geoJSON、无经度 wrap 接缝。
- * - stretch：纵向(纬度)拉伸系数（默认 1）。底图是扇形透视/变形图时标准投影纵向对不上，
- *   用 stretch 拉伸/压缩纬度方向匹配（破坏等角/等积，仅为贴底图）。投影 y*=stretch，反投影 y/=stretch。
  */
-export const makeProjection = (kind: ProjKind = 'mercator', rotate = 0, stretch = 1) => {
+export const makeProjection = (kind: ProjKind = 'mercator', rotate = 0) => {
+  if (kind === 'none') {
+    const identity = (point: [number, number]): [number, number] => [point[0], point[1]];
+    const geoProjection: GeoProjectionLike = { project: identity, unproject: identity };
+    return { proj: identity, geoProjection };
+  }
   const factory = PROJ_FACTORY[kind] ?? geoMercator;
   const base = factory().rotate([-rotate, 0]);
-  const project = (point: [number, number]) => {
-    const r = base(point);
-    return (r ? [r[0], r[1] * stretch] : r) as [number, number];
-  };
-  const unproject = (point: [number, number]) => base.invert!(
-    [point[0], point[1] / stretch],
-  ) as [number, number];
+  const project = (point: [number, number]) => base(point) as [number, number];
+  const unproject = (point: [number, number]) => base.invert!(point) as [number, number];
   const geoProjection: GeoProjectionLike = { project, unproject };
   return { proj: project, geoProjection };
 };
